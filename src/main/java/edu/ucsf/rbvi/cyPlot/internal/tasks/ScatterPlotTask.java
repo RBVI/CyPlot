@@ -133,16 +133,14 @@ public class ScatterPlotTask extends AbstractTask {
 		Map<String, String> zTraceMap = null;
 		Map<String, String> nameMap;
 		String idColumn = null;
-		CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
 
-		CyColumn yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
 		if (xValues == null && yValues == null) {
 			xTraceMap = new HashMap<>();
 			yTraceMap = new HashMap<>();
 			nameMap = new HashMap<>();
 
-			xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
-			yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
+			CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
+			CyColumn yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
 
 			xTraceMap.put("trace", ModelUtils.colToArray(xColumn));
 
@@ -190,10 +188,7 @@ public class ScatterPlotTask extends AbstractTask {
 		}
 
 		
-		LinearRegression regrcalc = new LinearRegression(xColumn, yColumn,yValLog,xValLog);
-		
-		double slope = regrcalc.slope();
-		double intercept = regrcalc.intercept();
+
 		if (names == null) {
 			CyColumn nameColumn = table.getColumn(idColumn);
 			String nameArray = ModelUtils.colToArray(nameColumn);
@@ -218,7 +213,7 @@ public class ScatterPlotTask extends AbstractTask {
 		Plot plot = new Plot("scatter", xTraceMap, yTraceMap, zTraceMap, nameMap, commandTunables.selectionString,
 				idColumn, "Scatter Plot", commandTunables.xLabel, commandTunables.yLabel, "markers", null, null,
 				colorscale.getSelectedValue(), scaleLabel, editor, commandTunables.id,
-				commandTunables.id + ":ScatterPlot", xValLog, yValLog, regr,slope,intercept);
+				commandTunables.id + ":ScatterPlot", xValLog, yValLog, regr);
 
 		ModelUtils.openCyBrowser(sr, plot.getHTML(), commandTunables.title, commandTunables.id + ":ScatterPlot", true);
 		if (netView != null)

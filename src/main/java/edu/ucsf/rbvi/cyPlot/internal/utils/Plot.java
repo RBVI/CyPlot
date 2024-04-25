@@ -16,7 +16,7 @@ public class Plot {
             String selectionString, String nameSelection,
             String title, String xLabel, String yLabel, String mode, 
             String dataExtra, String layoutExtra, String colorscale,
-            String scaleLabel, boolean editor, String plotID, String tabID,boolean xValLog,boolean yValLog,boolean regr,double slope,double intercept) {
+            String scaleLabel, boolean editor, String plotID, String tabID,boolean xValLog,boolean yValLog,boolean regr) {
 		settings = new HashMap<>();
 		traceSettings = new HashMap<>();
 		settings.put("type", type);
@@ -37,8 +37,6 @@ public class Plot {
 		settings.put("plotID", plotID);
 		settings.put("tabID", tabID);
 		regression=regr;
-		m=slope;
-		c=intercept;
 		xVl=xValLog;
 		yVl=yValLog;
 		
