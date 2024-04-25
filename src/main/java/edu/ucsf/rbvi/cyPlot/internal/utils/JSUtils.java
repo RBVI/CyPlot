@@ -27,7 +27,7 @@ import edu.ucsf.rbvi.cyPlot.internal.utils.LinearRegression;
 // TODO: lots of opportunity to clean things up here
 public class JSUtils {
 	public static String PLOT_CLASS = "js-plotly-plot";
-	public static boolean DEBUG = true;
+	public static boolean DEBUG = false;
 
 
 	/**
