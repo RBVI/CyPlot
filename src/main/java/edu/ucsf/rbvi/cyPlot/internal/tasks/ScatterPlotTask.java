@@ -53,9 +53,7 @@ public class ScatterPlotTask extends AbstractTask {
 	public boolean xValLog;
 	@Tunable(description = "Convert Y axis values to logarithmic")
 	public boolean yValLog;
-	
-	@Tunable(description = "Plot linear regression line")
-	public boolean regr;
+
 
 	// Command interface for non-network plots
 	@Tunable(description = "JSON formatted string of point names", context = "nogui")
@@ -98,7 +96,6 @@ public class ScatterPlotTask extends AbstractTask {
 			editor = true;
 			xValLog = false;
 			yValLog = false;
-			regr =false;
 			List<String> headers = ModelUtils.getColOptions(columns, "num");
 
 			List<String> names = ModelUtils.getColOptions(columns, "string");
@@ -213,7 +210,7 @@ public class ScatterPlotTask extends AbstractTask {
 		Plot plot = new Plot("scatter", xTraceMap, yTraceMap, zTraceMap, nameMap, commandTunables.selectionString,
 				idColumn, "Scatter Plot", commandTunables.xLabel, commandTunables.yLabel, "markers", null, null,
 				colorscale.getSelectedValue(), scaleLabel, editor, commandTunables.id,
-				commandTunables.id + ":ScatterPlot", xValLog, yValLog, regr);
+				commandTunables.id + ":ScatterPlot", xValLog, yValLog, false);
 
 		ModelUtils.openCyBrowser(sr, plot.getHTML(), commandTunables.title, commandTunables.id + ":ScatterPlot", true);
 		if (netView != null)
