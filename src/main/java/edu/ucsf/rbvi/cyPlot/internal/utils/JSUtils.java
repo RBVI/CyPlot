@@ -709,8 +709,6 @@ public class JSUtils {
 			builder.append("\nmyPlot.on('plotly_click', function(data){ \n");
 			String selString = String.format(selectionString, "'+data.points[0]." + dataElement + "+'");
 			builder.append("        cybrowser.executeCyCommand('" + selString + "');\n");
-			System.out.println("selString = " + selString);
-			System.out.println("command = " + "cybrowser.executeCyCommand('" + selString + "');");
 			builder.append("});\n");
 		}
 		builder.append("</script>\n");
@@ -738,8 +736,6 @@ public class JSUtils {
 			builder.append("\nmyPlot.on('plotly_click', function(data){ \n");
 			String selString = String.format(selectionString, "'+data.points[0]." + dataElement + "+'");
 			builder.append("        cybrowser.executeCyCommand('" + selString + "');\n");
-			System.out.println("selString = " + selString);
-			System.out.println("command = " + "cybrowser.executeCyCommand('" + selString + "');");
 			builder.append("});\n");
 		}
 	}
@@ -972,7 +968,6 @@ public class JSUtils {
 			String traceStr = "var data = [";
 			String dataSources = "var dataSources = {";
 			int traceNumber = 1;
-			System.out.println(xTraceMap.get("trace"));
 //			var dataExtra2 = "var regressionLine = " + xTraceMap.get("trace") + ".map(x => x + 3);\n";
 //			builder.append(dataExtra2);
 			
