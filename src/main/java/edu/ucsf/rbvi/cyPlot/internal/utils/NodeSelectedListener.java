@@ -14,6 +14,9 @@ import org.cytoscape.service.util.CyServiceRegistrar;
 
 
 public class NodeSelectedListener implements SelectedNodesAndEdgesListener {
+	// The indices of the points that are selected in a plot
+	private static final String SELECTED = "selectedPoints";
+
 	final CyServiceRegistrar registrar;
 	
 	public NodeSelectedListener(final CyServiceRegistrar registrar) {
@@ -25,11 +28,10 @@ public class NodeSelectedListener implements SelectedNodesAndEdgesListener {
 		CyNetwork network = event.getNetwork();
 		for (Plot plot: ModelUtils.getPlots(network)) {
 			List<Integer> indices = ModelUtils.getNodeIndices(plot, event.getSelectedNodes());
-			// With nothing selected, leave selectedpoints out so that no points are dimmed.
-			// Note that selectedpoints is an attribute of the trace, not of the layout.
-			String selected = indices.isEmpty() ? null : "selectedpoints: " + indices;
-			if (Objects.equals(selected, plot.getSetting("dataExtra"))) continue;
-			plot.setSetting("dataExtra", selected);
+			// With nothing selected, use null so that no points are dimmed.
+			String selected = indices.isEmpty() ? null : indices.toString();
+			if (Objects.equals(selected, plot.getSetting(SELECTED))) continue;
+			plot.setSetting(SELECTED, selected);
 
 			ModelUtils.listCyBrowsers(registrar, new CheckCyBrowser(registrar, plot));
 		}
@@ -51,13 +53,36 @@ public class NodeSelectedListener implements SelectedNodesAndEdgesListener {
 		public void taskFinished(ObservableTask task) {
 			JSONResult results = task.getResults(JSONResult.class);
 			if (JSONUtils.haveTabID(results.getJSON(), plot.getSetting("tabID"))) {
-
-				ModelUtils.openCyBrowser(registrar, plot.getHTML(), plot.getSetting("title"), 
-				                         plot.getSetting("tabID"), false);
+				String selected = plot.getSetting(SELECTED);
+				if ("unknown".equals(selected)) return;
+				// Update the open page rather than reloading it, which would lose any changes
+				// made in the editor. Always send the latest selection, as tasks may overlap.
+				// The page might still be loading, in which case there is no function yet.
+				ModelUtils.sendToCyBrowser(registrar, 
+				                           "window.cyPlotSelect && cyPlotSelect(" + selected + ")",
+				                           plot.getSetting("tabID"), new CheckSent(plot));
 
 			} else if (plot.isOpened()) {
 				ModelUtils.removePlot(plot); // The user closed it
 			}
+		}
+	}
+
+	// If the page wasn't ready, make sure that we don't skip the next change
+	class CheckSent implements TaskObserver {
+		final Plot plot;
+
+		CheckSent(final Plot plot) {
+			this.plot = plot;
+		}
+
+		@Override
+		public void allFinished(FinishStatus status) {}
+
+		@Override
+		public void taskFinished(ObservableTask task) {
+			if (!"ok".equals(task.getResults(String.class)))
+				plot.setSetting(SELECTED, "unknown");
 		}
 	}
 

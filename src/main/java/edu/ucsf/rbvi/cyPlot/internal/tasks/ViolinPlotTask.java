@@ -97,7 +97,6 @@ package edu.ucsf.rbvi.cyPlot.internal.tasks;
 		 * AbstractTask class
 		 */
 		public void run(TaskMonitor monitor) { 
-			// System.out.println("ViolinPlotTask");
 
 			Map<String, String> traceMap;
 			Map<String, String> nameMap;

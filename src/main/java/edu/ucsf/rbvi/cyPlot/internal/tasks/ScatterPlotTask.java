@@ -25,6 +25,7 @@ import org.cytoscape.work.Tunable;
 import org.cytoscape.work.util.ListSingleSelection;
 
 import edu.ucsf.rbvi.cyPlot.internal.utils.ModelUtils;
+import edu.ucsf.rbvi.cyPlot.internal.utils.NodeColorListener;
 import edu.ucsf.rbvi.cyPlot.internal.utils.Plot;
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSONUtils;
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSUtils;
@@ -54,6 +55,9 @@ public class ScatterPlotTask extends AbstractTask {
 	@Tunable(description = "Convert Y axis values to logarithmic")
 	public boolean yValLog;
 
+
+	@Tunable (description="Color points by node color")
+	public boolean nodeColors = false;
 
 	// Command interface for non-network plots
 	@Tunable(description = "JSON formatted string of point names", context = "nogui")
@@ -154,7 +158,6 @@ public class ScatterPlotTask extends AbstractTask {
 
 		} else {
 			try {
-				// System.out.println("xValues");
 				xTraceMap = JSONUtils.getMap(xValues);
 			} catch (ParseException pe) {
 				monitor.showMessage(TaskMonitor.Level.ERROR,
@@ -163,7 +166,6 @@ public class ScatterPlotTask extends AbstractTask {
 			}
 
 			try {
-				// System.out.println("yValues");
 				yTraceMap = JSONUtils.getMap(yValues);
 			} catch (ParseException pe) {
 				monitor.showMessage(TaskMonitor.Level.ERROR,
@@ -173,7 +175,6 @@ public class ScatterPlotTask extends AbstractTask {
 
 			if (zValues != null) {
 				try {
-					// System.out.println("zValues");
 					zTraceMap = JSONUtils.getMap(zValues);
 				} catch (ParseException pe) {
 					monitor.showMessage(TaskMonitor.Level.ERROR,
@@ -206,16 +207,25 @@ public class ScatterPlotTask extends AbstractTask {
 			}
 		}
 
+		// CyBrowser can only update the first tab of a window, so plots of a network each get their
+		// own window, unless the command has an ID, in which case we replace that window's plot
+		boolean isNodes = xValues == null && yValues == null;
+		String tabID = commandTunables.id + ":ScatterPlot";
+		if (isNodes && commandTunables.id == null)
+			tabID = ModelUtils.getNewTabID("ScatterPlot");
+
 		Plot plot = new Plot("scatter", xTraceMap, yTraceMap, zTraceMap, nameMap, commandTunables.selectionString,
 				idColumn, "Scatter Plot", commandTunables.xLabel, commandTunables.yLabel, "markers", null, null,
 				colorscale.getSelectedValue(), scaleLabel, editor, commandTunables.id,
-				commandTunables.id + ":ScatterPlot", xValLog, yValLog, false);
+				tabID, xValLog, yValLog, false);
 
-		ModelUtils.openCyBrowser(sr, plot.getHTML(), commandTunables.title, commandTunables.id + ":ScatterPlot", true);
-		if (xValues == null && yValues == null)
+		plot.setNodeColors(NodeColorListener.follow(tabID, isNodes ? netView : null), nodeColors);
+
+		ModelUtils.openCyBrowser(sr, plot.getHTML(), commandTunables.title, tabID, !isNodes);
+		if (isNodes)
 			ModelUtils.addPlot(network, plot);
 		else
-			ModelUtils.removePlots(plot.getSetting("tabID")); // Not nodes, but we may have replaced a plot that was
+			ModelUtils.removePlots(tabID); // Not nodes, but we may have replaced a plot that was
 	}
 
 	@ProvidesTitle

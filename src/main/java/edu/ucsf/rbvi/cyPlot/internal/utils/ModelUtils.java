@@ -1,5 +1,7 @@
 package edu.ucsf.rbvi.cyPlot.internal.utils;
 
+import java.awt.Color;
+import java.awt.Paint;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -9,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.cytoscape.application.CyApplicationManager;
 import org.cytoscape.command.CommandExecutorTaskFactory;
@@ -19,6 +22,8 @@ import org.cytoscape.model.CyNode;
 import org.cytoscape.model.CyTable;
 import org.cytoscape.service.util.CyServiceRegistrar;
 import org.cytoscape.view.model.CyNetworkView;
+import org.cytoscape.view.model.View;
+import org.cytoscape.view.presentation.property.BasicVisualLexicon;
 import org.cytoscape.work.TaskIterator;
 import org.cytoscape.work.TaskManager;
 import org.cytoscape.work.TaskObserver;
@@ -26,6 +31,9 @@ import org.cytoscape.work.util.ListMultipleSelection;
 import org.cytoscape.work.util.ListSingleSelection;
 
 public class ModelUtils {
+	// The color of points whose node has no color. This is the first color plotly uses.
+	private static final String DEFAULT_COLOR = "#1f77b4";
+	private static final AtomicInteger tabCount = new AtomicInteger();
 	// The open plots for each network. These are used from both task and event threads.
 	private static final Map<CyNetwork, List<Plot>> plots = new ConcurrentHashMap<>();
 	// For each plot, the index of the point for each node
@@ -105,6 +113,29 @@ public class ModelUtils {
 		if (table == null || columnName == null) return "null";
 		CyColumn column = table.getColumn(columnName);
 		return column == null ? "null" : colToArray(column);
+	}
+
+	/**
+	 * Get the fill colors of nodes in a network view.
+	 *
+	 * @param netView the network view
+	 * @param nodes the SUIDs of the nodes
+	 * @param previous the colors to use for nodes that no longer exist, or null
+	 * @return the colors, in the order of the nodes
+	 */
+	public static List<String> getNodeColors(CyNetworkView netView, List<Long> nodes, List<String> previous) {
+		CyNetwork network = netView.getModel();
+		List<String> colors = new ArrayList<>();
+		for (Long suid: nodes) {
+			CyNode node = network.getNode(suid);
+			View<CyNode> nodeView = node == null ? null : netView.getNodeView(node);
+			Paint paint = nodeView == null ? null : nodeView.getVisualProperty(BasicVisualLexicon.NODE_FILL_COLOR);
+			if (paint instanceof Color)
+				colors.add(String.format("#%06x", ((Color) paint).getRGB() & 0xffffff));
+			else
+				colors.add(previous == null ? DEFAULT_COLOR : previous.get(colors.size()));
+		}
+		return colors;
 	}
 
 	public static String colToArrayLog(CyColumn column) {
@@ -197,6 +228,28 @@ public class ModelUtils {
 		sTM.execute(ti);
 	}
 	
+	/**
+	 * Get an ID for a browser that isn't shared with any other plot.
+	 */
+	public static String getNewTabID(String type) {
+		return "CyPlot:" + type + ":" + tabCount.incrementAndGet();
+	}
+
+	/**
+	 * Run a script in an open browser.
+	 */
+	public static void sendToCyBrowser(CyServiceRegistrar sr, String script, String tabID, TaskObserver observer) {
+		TaskManager sTM = sr.getService(TaskManager.class);
+		CommandExecutorTaskFactory taskFactory = sr.getService(CommandExecutorTaskFactory.class);
+
+		Map<String, Object> args = new HashMap<>();
+		args.put("script", script);
+		args.put("id", tabID);
+
+		TaskIterator ti = taskFactory.createTaskIterator("cybrowser", "send", args, observer);
+		sTM.execute(ti);
+	}
+
 	/**
 	 * Register a plot of a network's node table so that its selection follows the network's.
 	 *

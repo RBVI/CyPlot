@@ -23,6 +23,7 @@ import org.cytoscape.work.util.ListMultipleSelection;
 
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSUtils;
 import edu.ucsf.rbvi.cyPlot.internal.utils.ModelUtils;
+import edu.ucsf.rbvi.cyPlot.internal.utils.NodeColorListener;
 
 public class GraphEditorTask extends AbstractTask {
 	
@@ -75,14 +76,15 @@ public class GraphEditorTask extends AbstractTask {
 		
 		String dataSourcesArray = ModelUtils.colsToDataSourcesArray(selectedColumnsList);
 		
-		String html = JSUtils.getChartEditor(dataSourcesArray);
+		String tabID = ModelUtils.getNewTabID("GraphEditor");
+		String html = JSUtils.getChartEditor(dataSourcesArray, NodeColorListener.follow(tabID, netView));
 		Map<String, Object> args = new HashMap<>();		
 		args.put("text", html);
 		args.put("title", "Graph Editor");
+		args.put("id", tabID);
 
 		//args.put("debug", true);
 		
-		// System.out.println(html);
 
 	
 		TaskIterator ti = taskFactory.createTaskIterator("cybrowser", "dialog", args, null);

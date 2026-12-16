@@ -2,12 +2,12 @@ package edu.ucsf.rbvi.cyPlot.internal.tasks;
 
 import javax.swing.JFrame;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.json.simple.parser.ParseException;
 
@@ -19,20 +19,21 @@ import org.cytoscape.work.AbstractTask;
 import org.cytoscape.work.ProvidesTitle;
 import org.cytoscape.work.TaskMonitor;
 import org.cytoscape.work.Tunable;
+import org.cytoscape.work.TunableValidator;
 import org.cytoscape.work.util.ListSingleSelection;
 
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSONUtils;
+import edu.ucsf.rbvi.cyPlot.internal.utils.JSUtils;
 import edu.ucsf.rbvi.cyPlot.internal.utils.ModelUtils;
+import edu.ucsf.rbvi.cyPlot.internal.utils.NodeColorListener;
 import edu.ucsf.rbvi.cyPlot.internal.utils.Plot;
 
 import org.cytoscape.model.CyColumn;
 import org.cytoscape.model.CyNetwork;
 import org.cytoscape.model.CyTable;
 
-public class VolcanoPlotTask extends AbstractTask {
+public class VolcanoPlotTask extends AbstractTask implements TunableValidator {
 	
-	private static final AtomicInteger plotCount = new AtomicInteger();
-
 	final CyServiceRegistrar sr;
 	@Tunable (description="Fold change column")
 	public ListSingleSelection<String> fcCol = null;
@@ -45,6 +46,18 @@ public class VolcanoPlotTask extends AbstractTask {
 	
 	@Tunable (description="Open in plot editor?")
 	public boolean editor;
+
+	@Tunable (description="Color points by node color")
+	public boolean nodeColors = false;
+
+	// These are strings because Cytoscape doesn't support leaving a number blank
+	@Tunable (description="p-value cutoff (optional)",
+	          tooltip="Draw a line at this p-value, such as 0.05, and highlight the points past the cutoffs")
+	public String pCutoff = "";
+
+	@Tunable (description="Fold change cutoff (optional)",
+	          tooltip="Draw lines at plus and minus this value, in the units of the fold change column, and highlight the points past the cutoffs")
+	public String fcCutoff = "";
 
 	// Command interface for non-network plots
 	@Tunable (description="JSON formatted string of point names", context="nogui")
@@ -105,6 +118,17 @@ public class VolcanoPlotTask extends AbstractTask {
 		Map<String, String> pvTraceMap;
 		Map<String, String> nameMap;
 		String idColumn = null;
+
+		// Commands might not have been validated
+		String error = getCutoffError();
+		if (error != null) {
+			monitor.showMessage(TaskMonitor.Level.ERROR, error);
+			return;
+		}
+		Double fcLine = parseCutoff(fcCutoff);
+		Double pLine = parseCutoff(pCutoff);
+		if (pLine != null)
+			pLine = Math.abs(Math.log10(pLine)); // The same scale as the axis. This is never -0.
 
 		// First, we need to determine where we're getting our data
 		if (fcData == null) {
@@ -178,15 +202,62 @@ public class VolcanoPlotTask extends AbstractTask {
 			title = "Cytoscape Volcano Plot";
 
 		// Each volcano plot gets its own window
-		String tabID = "CyPlot:VolcanoPlot:"+plotCount.incrementAndGet();
+		String tabID = ModelUtils.getNewTabID("VolcanoPlot");
 		Plot plot = new Plot("scatter", fcTraceMap, pvTraceMap, null, nameMap, selectionString, 
 		                     idColumn, title, xLabel, yLabel, "markers", null, null, null, null, 
 		                     editor, tabID, tabID, false, false, false);
+
+		if (fcData == null)
+			plot.setNodeColors(NodeColorListener.follow(tabID, netView), nodeColors);
+
+		plot.setSetting("layoutExtra", JSUtils.getCutoffLines(fcLine, pLine));
+		// Node colors take precedence over highlighting
+		if ((fcLine != null || pLine != null) && !(nodeColors && fcData == null))
+			plot.setSetting("dataCode", JSUtils.getHighlightCode(fcLine, pLine));
 
 		ModelUtils.openCyBrowser(sr, plot.getHTML(), title, tabID, false);
 		if (fcData == null)
 			ModelUtils.addPlot(network, plot);
 	}
+
+	@Override
+	public ValidationState getValidationState(Appendable errMsg) {
+		String error = getCutoffError();
+		if (error == null)
+			return ValidationState.OK;
+		try {
+			errMsg.append(error);
+		} catch (IOException e) {
+			// There is nowhere else to report it
+		}
+		return ValidationState.INVALID;
+	}
+
+	/**
+	 * @return what is wrong with the cutoffs, or null if they're valid
+	 */
+	private String getCutoffError() {
+		try {
+			Double p = parseCutoff(pCutoff);
+			if (p != null && !(p > 0 && p <= 1))
+				return "The p-value cutoff must be more than 0, and no more than 1";
+		} catch (NumberFormatException e) {
+			return "The p-value cutoff must be a number: '" + pCutoff + "'";
+		}
+		try {
+			Double fc = parseCutoff(fcCutoff);
+			if (fc != null && !(fc > 0 && fc < Double.POSITIVE_INFINITY))
+				return "The fold change cutoff must be more than 0";
+		} catch (NumberFormatException e) {
+			return "The fold change cutoff must be a number: '" + fcCutoff + "'";
+		}
+		return null;
+	}
+
+	private static Double parseCutoff(String cutoff) {
+		return cutoff == null || cutoff.trim().isEmpty() ? null : Double.valueOf(cutoff.trim());
+	}
+
 	@ProvidesTitle
     public String getTitle() {
         return "Volcano Plot";

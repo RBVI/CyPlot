@@ -165,18 +165,14 @@ public class HeatMapTask extends AbstractTask {
 			rowHeaders = getHeaders(rowLabels, true);
 
 			columnHeaders = getHeaders(columnLabels, false);
-			// System.out.println("rowHeaders.size = "+rowHeaders.size());
 
 			try {
 				colData = JSONUtils.getListMap(data);
 			} catch (ParseException pe) {
 				monitor.showMessage(TaskMonitor.Level.ERROR, "Parse error in 'data': "+pe.toString());
-				// System.out.println(data);
 				return;
 			}
 
-			// for (String col: colData.keySet())
-			// 	System.out.println("colData.get("+col+").size() = "+colData.get(col).size());
 
 			// Get our min/max
 			for (String colName: columnHeaders) {

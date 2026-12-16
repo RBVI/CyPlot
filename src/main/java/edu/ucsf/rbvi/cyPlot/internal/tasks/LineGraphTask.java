@@ -23,6 +23,7 @@ import org.cytoscape.work.Tunable;
 import org.cytoscape.work.util.ListSingleSelection;
 
 import edu.ucsf.rbvi.cyPlot.internal.utils.ModelUtils;
+import edu.ucsf.rbvi.cyPlot.internal.utils.NodeColorListener;
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSONUtils;
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSUtils;
 
@@ -123,6 +124,8 @@ public class LineGraphTask extends AbstractTask {
 		Map<String, String> yTraceMap;
 		Map<String, String> nameMap;
 		String idColumn = null;
+		String tabID = ModelUtils.getNewTabID("LineGraph");
+		String colors = null; // Only offered in the editor, for lines with markers
 
 		// Data provided by the command takes precedence over the network's columns
 		if (xValues == null && yValues == null && table != null) {
@@ -145,6 +148,8 @@ public class LineGraphTask extends AbstractTask {
 
 			if (nameCol != null)
 				idColumn = ModelUtils.getTunableSelection(nameCol);
+
+			colors = NodeColorListener.follow(tabID, netView);
 
 		} else if (xValues == null || yValues == null) {
 			monitor.showMessage(TaskMonitor.Level.ERROR, "Both 'xValues' and 'yValues' are required, unless plotting columns from the current network");
@@ -197,11 +202,13 @@ public class LineGraphTask extends AbstractTask {
 			title = "Line Graph";
 		String html = JSUtils.getXYPlot("scatter", xTraceMap, yTraceMap, null, nameMap, 
 		                                selectionString, idColumn, 
-		                                title, xLabel, yLabel, "lines", null, null, null, null, editor,xValLog,yValLog,false,0,0);
+		                                title, xLabel, yLabel, "lines", null, null, null, null, editor,xValLog,yValLog,false,0,0,
+		                                colors, false, null);
 
 		Map<String, Object> args = new HashMap<>();		
 		args.put("text", html);
 		args.put("title", title);
+		args.put("id", tabID);
 
 		TaskIterator ti = taskFactory.createTaskIterator("cybrowser", "dialog", args, null);
 		sTM.execute(ti);

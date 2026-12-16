@@ -36,6 +36,8 @@ import org.cytoscape.application.swing.CyAction;
 import edu.ucsf.rbvi.cyPlot.internal.tasks.VolcanoPlotTaskFactory;
 import edu.ucsf.rbvi.cyPlot.internal.utils.IconUtil;
 import edu.ucsf.rbvi.cyPlot.internal.utils.NodeSelectedListener;
+import edu.ucsf.rbvi.cyPlot.internal.utils.NodeColorListener;
+import org.cytoscape.view.model.events.UpdateNetworkPresentationListener;
 import edu.ucsf.rbvi.cyPlot.internal.tasks.ScatterPlotTaskFactory;
 import edu.ucsf.rbvi.cyPlot.internal.tasks.ViolinPlotTaskFactory;
 import edu.ucsf.rbvi.cyPlot.internal.tasks.BarChartTaskFactory;
@@ -75,6 +77,8 @@ import org.cytoscape.application.swing.CytoPanelComponent;
 
 public class CyActivator extends AbstractCyActivator {
 	
+	private NodeColorListener nodeColorListener;
+
 	@Override
 	public void start(BundleContext context) throws Exception {
 
@@ -85,6 +89,9 @@ public class CyActivator extends AbstractCyActivator {
 
 		NodeSelectedListener nodeSelectedListener = new NodeSelectedListener(sr);
 		registerService(context, nodeSelectedListener, SelectedNodesAndEdgesListener.class, new Properties());
+
+		nodeColorListener = new NodeColorListener(sr);
+		registerService(context, nodeColorListener, UpdateNetworkPresentationListener.class, new Properties());
 		
 //		{
 ////			CyChartManager manager = new CyChartManager(sr);
@@ -469,5 +476,11 @@ public class CyActivator extends AbstractCyActivator {
 			var action = new CyPlotAction(sr,icon,.009f);
 			registerService(context, action, CyAction.class, props);
 		}
+	}
+
+	@Override
+	public void shutDown() {
+		if (nodeColorListener != null)
+			nodeColorListener.shutDown();
 	}
 }

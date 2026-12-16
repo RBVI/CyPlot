@@ -39,6 +39,18 @@ const editor = await esbuild.build({
   loader: {'.js': 'jsx'},
   define: {'process.env.NODE_ENV': '"production"', global: 'window'},
   plugins: [{
+    name: 'node-marker-color',
+    setup(build) {
+      // Replace the editor's marker color control with ours, which extends it
+      const ours = path.join(here, 'src/NodeMarkerColor.js');
+      build.onResolve({filter: /\/MarkerColor$/}, args => args.importer === ours ? undefined : {path: ours});
+      build.onLoad({filter: /fields[\\/]MarkerColor\.js$/}, args => {
+        const contents = fs.readFileSync(args.path, 'utf8');
+        if (!contents.includes('UnconnectedMarkerColor=')) throw new Error('MarkerColor.js has changed');
+        return {contents: `${contents}\nexports.UnconnectedMarkerColor = UnconnectedMarkerColor;`};
+      });
+    },
+  }, {
     name: 'global-react',
     setup(build) {
       // Use the same React as the page, which is loaded separately

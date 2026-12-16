@@ -56,4 +56,5 @@ class App extends Component {
   }
 }
 
+export {plotly}; // For updatePlot.js
 export default App;

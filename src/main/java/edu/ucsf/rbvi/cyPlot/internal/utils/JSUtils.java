@@ -11,6 +11,7 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,9 +67,10 @@ public class JSUtils {
 	 *
 	 * @param data the String representation of user-selected column data from
 	 *             cytoscape
+	 * @param nodeColors the colors of the nodes formatted as JSON, or null
 	 * @return the assembled graph editor code
 	 */
-	public static String getChartEditor(String data) {
+	public static String getChartEditor(String data, String nodeColors) {
 		StringBuilder builder = new StringBuilder();
 		getPreamble(builder, true, null);
 		builder.append("<body>\n");
@@ -76,15 +78,65 @@ public class JSUtils {
 		builder.append("<script type=\"text/javascript\">\n");
 		// builder.append("alert(\"app: \"+app.App.default.toSource());");
 		builder.append("var dataSources = {" + data + "};\n");
+		builder.append(getNodeColorCode(nodeColors));
 		builder.append(
 				"ReactDOM.render(React.createElement(app.App.default, { dataSources: dataSources }), document.getElementById('CyPlot'));\n");
 		builder.append("</script>\n");
+		loadWithScript(builder, "/js/updatePlot.js");
 		builder.append(getPlotly());
 		if (DEBUG) {
 			writeDebugFile(builder.toString(), "getChartEditor.html");
 		}
 		return builder.toString();
 	}
+
+	/**
+	 * Provide the colors of the nodes to the page. The editor offers to color points by
+	 * node if the page has them.
+	 *
+	 * @param nodeColors the colors formatted as JSON, or null if the points aren't nodes
+	 */
+	private static String getNodeColorCode(String nodeColors) {
+		return nodeColors == null ? "" : "var cyNodeColors = " + nodeColors + ";\n";
+	}
+
+	/**
+	 * Get the code that colors the points that are past the cutoffs of a volcano plot.
+	 *
+	 * @param fcCutoff the fold change cutoff, which applies in both directions, or null
+	 * @param negLogPCutoff the -log10 of the p-value cutoff, or null
+	 */
+	public static String getHighlightCode(Double fcCutoff, Double negLogPCutoff) {
+		StringBuilder builder = new StringBuilder();
+		loadJS(builder, "/js/highlightCutoffs.js");
+		builder.append("\ncyPlotHighlight(data, " + fcCutoff + ", " + negLogPCutoff + ");\n");
+		return builder.toString();
+	}
+
+	/**
+	 * Get the layout attribute that draws lines at the cutoffs of a volcano plot.
+	 *
+	 * @param fcCutoff the fold change cutoff, which applies in both directions, or null
+	 * @param negLogPCutoff the -log10 of the p-value cutoff, or null
+	 * @return the attribute, or null if there are no cutoffs
+	 */
+	public static String getCutoffLines(Double fcCutoff, Double negLogPCutoff) {
+		List<String> lines = new ArrayList<>();
+		String style = "type: 'line', line: {color: '#777777', width: 1, dash: 'dash'}";
+		if (negLogPCutoff != null)
+			lines.add("{" + style + ", xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: " + negLogPCutoff + ", y1: " + negLogPCutoff + "}");
+		if (fcCutoff != null) {
+			for (double x: new double[] {-fcCutoff, fcCutoff})
+				lines.add("{" + style + ", xref: 'x', x0: " + x + ", x1: " + x + ", yref: 'paper', y0: 0, y1: 1}");
+		}
+		return lines.isEmpty() ? null : "shapes: [" + String.join(", ", lines) + "]";
+	}
+
+	/**
+	 * The marker attribute that colors points by node. The outline keeps pale nodes visible.
+	 * This must match NodeMarkerColor.js in the editor.
+	 */
+	private static final String NODE_COLOR_MARKER = "marker: {color: cyNodeColors, line: {color: '#777777', width: 1}}";
 
 	/**
 	 * Generate the string necessary to load a js file into the selected plot as a
@@ -134,7 +186,6 @@ public class JSUtils {
 			byte[] bytesArray = string.getBytes();
 			fos.write(bytesArray);
 			fos.flush();
-			// System.out.println("Write successful.");
 		} catch (IOException e) {
 			e.printStackTrace();
 		} finally {
@@ -333,14 +384,17 @@ public class JSUtils {
 	 */
 
 	public static String getBarChart(String x, String y, String selectionString, String nameSelection, String nameArray,
-			String title, String xLabel, String yLabel, boolean editor, boolean yValLog) {
+			String title, String xLabel, String yLabel, boolean editor, boolean yValLog,
+			String nodeColors, boolean colorByNode) {
+		String marker = colorByNode && nodeColors != null ? ", " + NODE_COLOR_MARKER : "";
 		// The click and lasso code gets the node names from text. We don't want them drawn on the bars.
 		StringBuilder builder = new StringBuilder();
 		getPreamble(builder, editor, title);
 		if (!editor) {
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script>\n");
-			builder.append("var data = [{ x: " + x + ", y: " + y + ", type: 'bar', text: " + nameArray + ", textposition: 'none'}];\n");
+			builder.append(getNodeColorCode(nodeColors));
+			builder.append("var data = [{ x: " + x + ", y: " + y + ", type: 'bar', text: " + nameArray + ", textposition: 'none'" + marker + "}];\n");
 			if (yValLog) {
 				if (title == null)
 					title = yLabel + " of " + xLabel;
@@ -361,12 +415,14 @@ public class JSUtils {
 				getLassoCodeBarChart(builder, "CyPlot", selectionString, nameSelection, false);
 			}
 			builder.append("</script>\n");
+			loadWithScript(builder, "/js/updatePlot.js");
 			builder.append(getPlotly());
 		} else {
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script type=\"text/javascript\" >\n");
 			builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
-			builder.append("var trace1 = { x: " + x + ", y: " + y + ", type: 'bar', text: " + nameArray + ", textposition: 'none'}\n");
+			builder.append(getNodeColorCode(nodeColors));
+			builder.append("var trace1 = { x: " + x + ", y: " + y + ", type: 'bar', text: " + nameArray + ", textposition: 'none'" + marker + "}\n");
 			builder.append("var data = [trace1];\n");
 			if (yValLog) {
 				if (title == null)
@@ -392,6 +448,7 @@ public class JSUtils {
 				getClickCode(builder, "CyPlot", selectionString, nameSelection, true);
 				getLassoCode(builder, "CyPlot", selectionString, nameSelection, true);
 			}
+			loadWithScript(builder, "/js/updatePlot.js");
 			addHideControlsCode(builder);
 			builder.append("</body></html>");
 		}
@@ -955,7 +1012,8 @@ public class JSUtils {
             String selectionString, String nameSelection,
             String title, String xLabel, String yLabel, String mode,
             String dataExtra, String layoutExtra, String colorscale,
-            String scaleLabel, boolean editor,boolean xValLog,boolean yValLog,boolean regr,double slope,double intercept) {
+            String scaleLabel, boolean editor,boolean xValLog,boolean yValLog,boolean regr,double slope,double intercept,
+            String nodeColors, boolean colorByNode, String dataCode) {
 			StringBuilder builder = new StringBuilder();
 			boolean showLegend = false;
 			if (xTraceMap.keySet().size() > 1)
@@ -965,6 +1023,7 @@ public class JSUtils {
 			
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script>\n");
+			builder.append(getNodeColorCode(nodeColors));
 			String traceStr = "var data = [";
 			String dataSources = "var dataSources = {";
 			int traceNumber = 1;
@@ -999,6 +1058,8 @@ public class JSUtils {
 			if (scaleLabel != null)
 			builder.append(", colorbar: {title: {text: '"+JSONUtils.escapeJS(scaleLabel)+"'}}");
 			builder.append("},");
+			} else if (colorByNode && nodeColors != null) {
+			builder.append(NODE_COLOR_MARKER + ",");
 			}
 			builder.append("x:"+xTraceMap.get(trace)+", y: "+yTraceMap.get(trace));
 			builder.append(", type:'"+type+"', text: " + nameTraceMap.get(trace));
@@ -1023,6 +1084,8 @@ public class JSUtils {
 			}else {
 				builder.append(traceStr.substring(0, traceStr.length()-1)+"];\n");
 			}
+			if (dataCode != null)
+			builder.append(dataCode);
 			builder.append(getLayoutCode(xLabel, yLabel, title, layoutExtra, showLegend,xValLog,yValLog));
 			if (editor) {
 			builder.append(dataSources.substring(0, dataSources.length()-1)+"};\n");
@@ -1038,6 +1101,7 @@ public class JSUtils {
 			getClickCode(builder, "CyPlot", selectionString, nameSelection, editor);
 			getLassoCode(builder, "CyPlot", selectionString, nameSelection, editor);
 			}
+			loadWithScript(builder, "/js/updatePlot.js");
 			if (editor)
 			addHideControlsCode(builder);
 			builder.append(getPlotly());

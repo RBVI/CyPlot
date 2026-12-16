@@ -21,3 +21,7 @@ This writes to `src/main/resources`. Then build CyPlot with maven as usual.
 
 plotly.js is used as released. Earlier versions of CyPlot had to change it to work in the JavaFX browser, but CyBrowser
 1.4 and later (Cytoscape 3.11) use Chromium. Saving images from a plot does not work with older versions of CyBrowser.
+
+`src/NodeMarkerColor.js` replaces the editor's marker color control to add the "Node" choice, which uses the
+`cyNodeColors` variable that CyPlot puts in the page. `build.mjs` swaps it in, so check it when updating
+react-chart-editor.
