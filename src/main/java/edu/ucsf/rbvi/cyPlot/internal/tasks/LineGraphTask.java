@@ -123,16 +123,15 @@ public class LineGraphTask extends AbstractTask {
 		Map<String, String> yTraceMap;
 		Map<String, String> nameMap;
 		String idColumn = null;
-		CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
-		CyColumn yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
-		if (xCol != null && yCol != null) {
+
+		// Data provided by the command takes precedence over the network's columns
+		if (xValues == null && yValues == null && table != null) {
 			xTraceMap = new HashMap<>();
 			yTraceMap = new HashMap<>();
 			nameMap = new HashMap<>();
 
-//			CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
-//			CyColumn yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
-			CyColumn nameColumn = table.getColumn(ModelUtils.getTunableSelection(nameCol));
+			CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
+			CyColumn yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
 
 			xTraceMap.put("trace",ModelUtils.colToArray(xColumn));
 			
@@ -147,7 +146,16 @@ public class LineGraphTask extends AbstractTask {
 			if (nameCol != null)
 				idColumn = ModelUtils.getTunableSelection(nameCol);
 
+		} else if (xValues == null || yValues == null) {
+			monitor.showMessage(TaskMonitor.Level.ERROR, "Both 'xValues' and 'yValues' are required, unless plotting columns from the current network");
+			return;
 		} else {
+			if (xLabel == null)
+				xLabel = "x";
+
+			if (yLabel == null)
+				yLabel = "y";
+
 			try {
 				xTraceMap = JSONUtils.getMap(xValues);
 			} catch (ParseException pe) {
@@ -164,8 +172,7 @@ public class LineGraphTask extends AbstractTask {
 		}
 
 		if (names == null) {
-			CyColumn nameColumn = table.getColumn("shared name");
-			String nameArray = ModelUtils.colToArray(nameColumn);
+			String nameArray = ModelUtils.getNameArray(table, idColumn);
 			nameMap = new HashMap<>();
 			for (String key: xTraceMap.keySet()) {
 				nameMap.put(key, nameArray);
@@ -186,7 +193,8 @@ public class LineGraphTask extends AbstractTask {
 		
 		
 		
-		title="Line Graph";
+		if (title == null)
+			title = "Line Graph";
 		String html = JSUtils.getXYPlot("scatter", xTraceMap, yTraceMap, null, nameMap, 
 		                                selectionString, idColumn, 
 		                                title, xLabel, yLabel, "lines", null, null, null, null, editor,xValLog,yValLog,false,0,0);

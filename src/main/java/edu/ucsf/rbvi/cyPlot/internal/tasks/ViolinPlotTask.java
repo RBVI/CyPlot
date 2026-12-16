@@ -128,8 +128,7 @@ package edu.ucsf.rbvi.cyPlot.internal.tasks;
 
 			String nameArray;
 			if (names == null) {
-				CyColumn nameColumn = table.getColumn(idColumn);
-				nameArray = ModelUtils.colToArray(nameColumn);
+				nameArray = ModelUtils.getNameArray(table, idColumn);
 				nameMap = new HashMap<>();
 				for (String key: traceMap.keySet()) {
 					nameMap.put(key, nameArray);

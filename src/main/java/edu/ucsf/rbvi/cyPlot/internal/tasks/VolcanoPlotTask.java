@@ -7,26 +7,23 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.json.simple.parser.ParseException;
 
 import org.cytoscape.application.CyApplicationManager;
 import org.cytoscape.command.AvailableCommands;
-import org.cytoscape.command.CommandExecutorTaskFactory;
 import org.cytoscape.service.util.CyServiceRegistrar;
 import org.cytoscape.view.model.CyNetworkView;
 import org.cytoscape.work.AbstractTask;
 import org.cytoscape.work.ProvidesTitle;
-import org.cytoscape.work.TaskIterator;
-import org.cytoscape.work.TaskManager;
 import org.cytoscape.work.TaskMonitor;
 import org.cytoscape.work.Tunable;
 import org.cytoscape.work.util.ListSingleSelection;
 
 import edu.ucsf.rbvi.cyPlot.internal.utils.JSONUtils;
-import edu.ucsf.rbvi.cyPlot.internal.utils.JSUtils;
 import edu.ucsf.rbvi.cyPlot.internal.utils.ModelUtils;
+import edu.ucsf.rbvi.cyPlot.internal.utils.Plot;
 
 import org.cytoscape.model.CyColumn;
 import org.cytoscape.model.CyNetwork;
@@ -34,6 +31,8 @@ import org.cytoscape.model.CyTable;
 
 public class VolcanoPlotTask extends AbstractTask {
 	
+	private static final AtomicInteger plotCount = new AtomicInteger();
+
 	final CyServiceRegistrar sr;
 	@Tunable (description="Fold change column")
 	public ListSingleSelection<String> fcCol = null;
@@ -102,9 +101,6 @@ public class VolcanoPlotTask extends AbstractTask {
 	 * AbstractTask class
 	 */
 	public void run(TaskMonitor monitor) { 
-		TaskManager sTM = sr.getService(TaskManager.class);
-		CommandExecutorTaskFactory taskFactory = sr.getService(CommandExecutorTaskFactory.class);
-
 		Map<String, String> fcTraceMap;
 		Map<String, String> pvTraceMap;
 		Map<String, String> nameMap;
@@ -138,6 +134,11 @@ public class VolcanoPlotTask extends AbstractTask {
 				idColumn = ModelUtils.getTunableSelection(nameCol);
 
 		} else {
+			if (pValueData == null) {
+				monitor.showMessage(TaskMonitor.Level.ERROR, "'pValueData' is required with 'fcData'");
+				return;
+			}
+
 			try {
 				fcTraceMap = JSONUtils.getMap(fcData);
 			} catch (ParseException pe) {
@@ -154,8 +155,7 @@ public class VolcanoPlotTask extends AbstractTask {
 		}
 
 		if (names == null) {
-			CyColumn nameColumn = table.getColumn(idColumn);
-			String nameArray = ModelUtils.colToArray(nameColumn);
+			String nameArray = ModelUtils.getNameArray(table, idColumn);
 			nameMap = new HashMap<>();
 			for (String key: fcTraceMap.keySet()) {
 				nameMap.put(key, nameArray);
@@ -177,16 +177,15 @@ public class VolcanoPlotTask extends AbstractTask {
 		if (title == null)
 			title = "Cytoscape Volcano Plot";
 
-		String html = JSUtils.getXYPlot("scatter", fcTraceMap, pvTraceMap, null, 
-		                                nameMap, selectionString, idColumn, 
-		                                title, xLabel, yLabel, "markers", null, null, null, null, editor,false,false,false,0,0);
+		// Each volcano plot gets its own window
+		String tabID = "CyPlot:VolcanoPlot:"+plotCount.incrementAndGet();
+		Plot plot = new Plot("scatter", fcTraceMap, pvTraceMap, null, nameMap, selectionString, 
+		                     idColumn, title, xLabel, yLabel, "markers", null, null, null, null, 
+		                     editor, tabID, tabID, false, false, false);
 
-		Map<String, Object> args = new HashMap();
-		args.put("text", html);
-		args.put("title", title);
-
-		TaskIterator ti = taskFactory.createTaskIterator("cybrowser", "dialog", args, null);
-		sTM.execute(ti);
+		ModelUtils.openCyBrowser(sr, plot.getHTML(), title, tabID, false);
+		if (fcData == null)
+			ModelUtils.addPlot(network, plot);
 	}
 	@ProvidesTitle
     public String getTitle() {

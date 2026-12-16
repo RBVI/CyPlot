@@ -40,22 +40,21 @@ public class JSUtils {
 	public static void getPreamble(StringBuilder builder, boolean editor, String title) {
 		builder.append("<html><head>");
 		if (title != null)
-			builder.append("<title>" + title + "</title>\n");
+			builder.append("<title>" + title.replace("&", "&amp;").replace("<", "&lt;") + "</title>\n");
 		builder.append("<meta charset=\"utf-8\"/>");
 		builder.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,shrink-to-fit=no\"/>");
 		builder.append("<meta name=\"theme-color\" content=\"#000000\"/>");
-		loadWithScript(builder, "/js/react.production.min.js");
-		loadWithScript(builder, "/js/react-dom.production.min.js");
 		if (editor) {
-			loadWithScript(builder, "/js/vendors~app~index.bundle.js");
-			loadWithScript(builder, "/js/app-index.bundle.js");
+			loadWithScript(builder, "/js/react.production.min.js");
+			loadWithScript(builder, "/js/react-dom.production.min.js");
 			loadWithScript(builder, "/js/app.bundle.js");
 			builder.append("<style>");
-			loadJS(builder, "/css/main.752d5eb7.css");
+			loadJS(builder, "/css/app.bundle.css");
 			builder.append("</style>");
 		} else {
-			// loadWithScript(builder, "/js/plotly.min.js");
-			loadWithScript(builder, "/js/plotly.js");
+			loadWithScript(builder, "/js/plotly.min.js");
+			// Never offer to upload the user's data, and save images at a higher resolution
+			builder.append("<script>\nPlotly.setPlotConfig({showSendToCloud: false, toImageButtonOptions: {scale: 5}});\n</script>\n");
 		}
 		builder.append("</head>");
 
@@ -227,7 +226,7 @@ public class JSUtils {
 			// builder.append("<a style=\"position:absolute; left: 100px; top: 30\"
 			// onclick='hideControls()'>Hide Controls</a>\n");
 			builder.append("<script type=\"text/javascript\" >\n");
-			builder.append("var dataSources = {'" + xLabel + "': " + x + ", '" + yLabel + "': " + y + "};\n");
+			builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
 			builder.append("var trace1 = { x: " + x + ", y: " + y
 					+ ", fill: 'tonexty', type: 'scatter', name: 'trace', mode: '" + mode + "', text: " + nameArray
 					+ "};\n");
@@ -296,7 +295,7 @@ public class JSUtils {
 			// builder.append("<a style=\"position:absolute; left: 100px; top: 30\"
 			// onclick='hideControls()'>Hide Controls</a>\n");
 			builder.append("<script type=\"text/javascript\" >\n");
-			builder.append("var dataSources = {'" + xLabel + "': " + x + ", '" + yLabel + "': " + y + "};\n");
+			builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
 			builder.append("var trace1 = { x: " + x + ", y: " + y
 					+ ", type: 'scatter', mode: 'markers', name: 'trace', text: " + nameArray + "};\n");
 			builder.append("var data = [trace1];\n");
@@ -335,20 +334,21 @@ public class JSUtils {
 
 	public static String getBarChart(String x, String y, String selectionString, String nameSelection, String nameArray,
 			String title, String xLabel, String yLabel, boolean editor, boolean yValLog) {
+		// The click and lasso code gets the node names from text. We don't want them drawn on the bars.
 		StringBuilder builder = new StringBuilder();
 		getPreamble(builder, editor, title);
 		if (!editor) {
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script>\n");
-			builder.append("var data = [{ x: " + x + ", y: " + y + ", type: 'bar'}];\n");
+			builder.append("var data = [{ x: " + x + ", y: " + y + ", type: 'bar', text: " + nameArray + ", textposition: 'none'}];\n");
 			if (yValLog) {
 				if (title == null)
 					title = yLabel + " of " + xLabel;
 
 				builder.append("var layout = {showlegend: " + false
-						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-						+ "',type: 'log', automargin: true}, yaxis: { title:'" + yLabel
-						+ "', automargin: true}, title: '" + title + "'};\n");
+						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+						+ "'},type: 'log', automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel)
+						+ "'}, automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};\n");
 			} else {
 				builder.append(getLabelCode(xLabel, yLabel, title, false));
 			}
@@ -365,17 +365,17 @@ public class JSUtils {
 		} else {
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script type=\"text/javascript\" >\n");
-			builder.append("var dataSources = {'" + xLabel + "': " + x + ", '" + yLabel + "': " + y + "};\n");
-			builder.append("var trace1 = { x: " + x + ", y: " + y + ", type: 'bar'}\n");
+			builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
+			builder.append("var trace1 = { x: " + x + ", y: " + y + ", type: 'bar', text: " + nameArray + ", textposition: 'none'}\n");
 			builder.append("var data = [trace1];\n");
 			if (yValLog) {
 				if (title == null)
 					title = yLabel + " of " + xLabel;
 
 				builder.append("var layout = {showlegend: " + false
-						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-						+ "',type: 'log', automargin: true}, yaxis: { title:'" + yLabel
-						+ "', automargin: true}, title: '" + title + "'};\n");
+						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+						+ "'},type: 'log', automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel)
+						+ "'}, automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};\n");
 			} else {
 				builder.append(getLabelCode(xLabel, yLabel, title, false));
 			}
@@ -467,13 +467,13 @@ public class JSUtils {
 				title = xLabel + " vs " + yLabel;
 			builder.append("var layout = ");
 			builder.append("{hovermode: 'closest',");
-			builder.append("yaxis: { title: '" + yLabel + "', automargin: true,");
+			builder.append("yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel) + "'}, automargin: true,");
 			// builder.append(" ticktext: "+JSONUtils.listToString(rowHeaders, 4) + ",");
 			// builder.append(" tickvals: "+JSONUtils.indicesToString(rowHeaders, 4) + ",");
 			builder.append(" tickfont: {size: 9},");
 			builder.append("},");
-			builder.append("xaxis: { title: '" + xLabel + "', automargin: true },");
-			builder.append("title: '" + title + "'");
+			builder.append("xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel) + "'}, automargin: true },");
+			builder.append("title: {text: '" + JSONUtils.escapeJS(title) + "'}");
 			if (layoutExtra != null)
 				builder.append("," + layoutExtra);
 			builder.append("}\n");
@@ -482,7 +482,7 @@ public class JSUtils {
 		if (editor) {
 			String dataSources = "var dataSources = {";
 			for (String col : colData.keySet()) {
-				dataSources += "'" + col + "':" + colData.get(col) + ",";
+				dataSources += "'" + JSONUtils.escapeJS(col) + "':" + colData.get(col) + ",";
 			}
 			builder.append(dataSources.substring(0, dataSources.length() - 1) + "};\n");
 			builder.append("ReactDOM.render(React.createElement(app.App.default, ");
@@ -544,8 +544,8 @@ public class JSUtils {
 		String dataSources = "var dataSources = {";
 		for (String trace : traceOrder) {
 			builder.append("var trace" + traceNumber + " = ");
-			builder.append("{ legendgroup: '" + trace + "', name: '" + trace + "'");
-			builder.append(", scalegroup: 'Yes', x0: '" + trace + "', ");
+			builder.append("{ legendgroup: '" + JSONUtils.escapeJS(trace) + "', name: '" + JSONUtils.escapeJS(trace) + "'");
+			builder.append(", scalegroup: 'Yes', x0: '" + JSONUtils.escapeJS(trace) + "', ");
 			builder.append("y: " + traceMap.get(trace) + ", ");
 			builder.append("type:'violin', ");
 			builder.append("text: " + traceNamesMap.get(trace));
@@ -554,7 +554,7 @@ public class JSUtils {
 			builder.append("};\n");
 			traceStr += "trace" + traceNumber + ",";
 			traceNumber++;
-			dataSources += "'" + trace + "': " + traceMap.get(trace) + ",";
+			dataSources += "'" + JSONUtils.escapeJS(trace) + "': " + traceMap.get(trace) + ",";
 		}
 		builder.append(traceStr.substring(0, traceStr.length() - 1) + "];\n");
 
@@ -621,7 +621,7 @@ public class JSUtils {
 		getPreamble(builder, editor, null);
 		builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 		builder.append("<script>\n");
-		builder.append("var dataSources = {'" + xLabel + "': " + x + ", '" + yLabel + "': " + y + "};\n");
+		builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
 		builder.append("var trace1 = {\n");
 		builder.append("type:\"scatter\",\n");
 		builder.append("mode:\"markers\",\n");
@@ -642,7 +642,7 @@ public class JSUtils {
 		builder.append("}\n");
 		builder.append("};\n");
 		builder.append("var data = [trace1];\n");
-		builder.append("var layout = { title: 'dot plot'};\n");
+		builder.append("var layout = { title: {text: 'dot plot'}};\n");
 		if (!editor) {
 			builder.append("var config = {'responsive':true};\n");
 			builder.append("Plotly.newPlot('CyPlot', data, layout, config);");
@@ -689,7 +689,7 @@ public class JSUtils {
 	public static void getClickCode(StringBuilder builder, String plot, String selectionString, String nameSelection,
 			String dataElement, boolean isEditor) {
 		if (selectionString == null)
-			selectionString = "network select nodeList = \"" + nameSelection + ":%s\"";
+			selectionString = "network select nodeList = \"" + JSONUtils.escapeJS(nameSelection).replace("%", "%%") + ":%s\"";
 		if (dataElement == null)
 			dataElement = "text";
 
@@ -719,7 +719,7 @@ public class JSUtils {
 	public static void getClickCodeBarChart(StringBuilder builder, String plot, String selectionString,
 			String nameSelection, String dataElement, boolean isEditor) {
 		if (selectionString == null)
-			selectionString = "network select nodeList = \"" + nameSelection + ":%s\"";
+			selectionString = "network select nodeList = \"" + JSONUtils.escapeJS(nameSelection).replace("%", "%%") + ":%s\"";
 		if (dataElement == null)
 			dataElement = "text";
 
@@ -784,7 +784,7 @@ public class JSUtils {
 			builder.append("        for(var i = 0; i<data.points.length; i++) { \n");
 			if (selectionString == null)
 				builder.append(
-						"            nodelist+= ('," + nameSelection + ":' +data.points[i]." + dataElement + ");\n");
+						"            nodelist+= ('," + JSONUtils.escapeJS(nameSelection) + ":' +data.points[i]." + dataElement + ");\n");
 			else
 				builder.append("            nodelist+= (','+data.points[i]." + dataElement + ");\n");
 			builder.append("        };\n");
@@ -801,7 +801,7 @@ public class JSUtils {
 			builder.append("    var nodelist = ''; \n");
 			builder.append("    for(var i = 0; i<data.points.length; i++) { \n");
 			if (selectionString == null)
-				builder.append("        nodelist+= ('," + nameSelection + ":'+data.points[i]." + dataElement + ");\n");
+				builder.append("        nodelist+= ('," + JSONUtils.escapeJS(nameSelection) + ":'+data.points[i]." + dataElement + ");\n");
 			else
 				builder.append("            nodelist+= (','+data.points[i]." + dataElement + ");\n");
 			builder.append("    };\n");
@@ -831,7 +831,7 @@ public class JSUtils {
 			builder.append("        for(var i = 0; i<data.points.length; i++) { \n");
 			if (selectionString == null)
 				builder.append(
-						"            nodelist+= ('," + nameSelection + ":' +data.points[i]." + dataElement + ");\n");
+						"            nodelist+= ('," + JSONUtils.escapeJS(nameSelection) + ":' +data.points[i]." + dataElement + ");\n");
 			else
 				builder.append("            nodelist+= (','+data.points[i]." + dataElement + ");\n");
 			builder.append("        };\n");
@@ -848,7 +848,7 @@ public class JSUtils {
 			builder.append("    var nodelist = ''; \n");
 			builder.append("    for(var i = 0; i<data.points.length; i++) { \n");
 			if (selectionString == null)
-				builder.append("        nodelist+= ('," + nameSelection + ":'+data.points[i]." + dataElement + ");\n");
+				builder.append("        nodelist+= ('," + JSONUtils.escapeJS(nameSelection) + ":'+data.points[i]." + dataElement + ");\n");
 			else
 				builder.append("            nodelist+= (','+data.points[i]." + dataElement + ");\n");
 			builder.append("    };\n");
@@ -885,19 +885,19 @@ public class JSUtils {
 		String layout = "var layout = ";
 		layout += "{showLegend: " + showLegend + ", legend: { x:1, y: 0.5 },";
 		layout += "hovermode: 'closest',";
-		layout += "xaxis: { title: '" + xLabel + "', automargin: true ";
+		layout += "xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel) + "'}, automargin: true ";
 		if (xValLog) {
 			layout += ",type: 'log'},";
 		} else {
 			layout += "},";
 		}
-		layout += "yaxis: { title: '" + yLabel + "', automargin: true ";
+		layout += "yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel) + "'}, automargin: true ";
 		if (yValLog) {
 			layout += ",type: 'log'},";
 		} else {
 			layout += "},";
 		}
-		layout += "title: '" + title + "'";
+		layout += "title: {text: '" + JSONUtils.escapeJS(title) + "'}";
 		if (layoutExtra != null)
 			layout += "," + layoutExtra;
 		layout += "};\n";
@@ -908,16 +908,16 @@ public class JSUtils {
 		if (title == null)
 			title = xLabel + " vs " + yLabel;
 		return "var layout = {showlegend: " + showLegend
-				+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-				+ "', automargin: true}, yaxis: { title:'" + yLabel + "', automargin: true}, title: '" + title + "'};";
+				+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+				+ "'}, automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel) + "'}, automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};";
 	}
 
 	public static String getHistogramLabelCode(String xLabel, String yLabel, String title, boolean showLegend) {
 		if (title == null)
 			title = yLabel + " of " + xLabel;
 		return "var layout = {showlegend: " + showLegend
-				+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-				+ "', automargin: true}, yaxis: { title:'" + yLabel + "', automargin: true}, title: '" + title + "'};";
+				+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+				+ "'}, automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel) + "'}, automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};";
 	}
 
 	/**
@@ -994,7 +994,7 @@ public class JSUtils {
 			
 			for (String trace: xTraceMap.keySet()) {
 			builder.append("var trace"+traceNumber+" = ");
-			builder.append("{ legendgroup: '"+trace+"', name: '"+trace+"', mode:'"+mode+"', scalegroup: 'Yes',");
+			builder.append("{ legendgroup: '"+JSONUtils.escapeJS(trace)+"', name: '"+JSONUtils.escapeJS(trace)+"', mode:'"+mode+"', scalegroup: 'Yes',");
 			if (zTraceMap != null) {
 			builder.append("marker: { color: "+zTraceMap.get(trace));
 			if (colorscale == null)
@@ -1002,7 +1002,7 @@ public class JSUtils {
 			
 			builder.append(",colorscale:'"+colorscale+"', showscale:true");
 			if (scaleLabel != null)
-			builder.append(", colorbar: {title:'"+scaleLabel+"'}");
+			builder.append(", colorbar: {title: {text: '"+JSONUtils.escapeJS(scaleLabel)+"'}}");
 			builder.append("},");
 			}
 			builder.append("x:"+xTraceMap.get(trace)+", y: "+yTraceMap.get(trace));
@@ -1013,8 +1013,8 @@ public class JSUtils {
 			
 			traceStr += "trace"+traceNumber+",";
 			traceNumber++;
-			dataSources += "'"+trace+"X': "+xTraceMap.get(trace)+",";
-			dataSources += "'"+trace+"Y': "+yTraceMap.get(trace)+",";
+			dataSources += "'"+JSONUtils.escapeJS(trace)+"X': "+xTraceMap.get(trace)+",";
+			dataSources += "'"+JSONUtils.escapeJS(trace)+"Y': "+yTraceMap.get(trace)+",";
 			}
 			
 			
@@ -1108,9 +1108,9 @@ public class JSUtils {
 					title = yLabel + " of " + xLabel;
 
 				builder.append("var layout = {showlegend: " + false
-						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-						+ "', automargin: true}, yaxis: { title:'" + yLabel
-						+ "',type: 'log', automargin: true}, title: '" + title + "'};\n");
+						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+						+ "'}, automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel)
+						+ "'},type: 'log', automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};\n");
 			} else {
 				builder.append(getHistogramLabelCode(xLabel, yLabel, title, false));
 			}
@@ -1126,7 +1126,7 @@ public class JSUtils {
 		} else {
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script type=\"text/javascript\" >\n");
-			builder.append("var dataSources = {'" + xLabel + "': " + x + ", '" + yLabel + "': " + y + "};\n");
+			builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
 			builder.append("var trace1 = { x: " + x + ", y: " + y + ", type: 'histogram'}\n");
 			builder.append("var data = [trace1];\n");
 			if (yValLog) {
@@ -1134,9 +1134,9 @@ public class JSUtils {
 					title = yLabel + " of " + xLabel;
 
 				builder.append("var layout = {showlegend: " + false
-						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-						+ "', automargin: true}, yaxis: { title:'" + yLabel
-						+ "', type: 'log',automargin: true}, title: '" + title + "'};\n");
+						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+						+ "'}, automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel)
+						+ "'}, type: 'log',automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};\n");
 			} else {
 				builder.append(getHistogramLabelCode(xLabel, yLabel, title, false));
 			}
@@ -1174,9 +1174,9 @@ public class JSUtils {
 					title = yLabel + " of " + xLabel;
 
 				builder.append("var layout = {showlegend: " + false
-						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-						+ "', automargin: true}, yaxis: { title:'" + yLabel
-						+ "', type: 'log',automargin: true}, title: '" + title + "'};\n");
+						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+						+ "'}, automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel)
+						+ "'}, type: 'log',automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};\n");
 			} else {
 				builder.append(getHistogramLabelCode(xLabel, yLabel, title, false));
 			}
@@ -1189,7 +1189,7 @@ public class JSUtils {
 		} else {
 			builder.append("<body><div id=\"CyPlot\" style=\"width: 100%; height: 100%\"></div>\n");
 			builder.append("<script type=\"text/javascript\" >\n");
-			builder.append("var dataSources = {'" + xLabel + "': " + x + ", '" + yLabel + "': " + y + "};\n");
+			builder.append("var dataSources = {'" + JSONUtils.escapeJS(xLabel) + "': " + x + ", '" + JSONUtils.escapeJS(yLabel) + "': " + y + "};\n");
 			builder.append("var trace1 = { x: " + x + ", y: " + y + ", type: 'histogram'}\n");
 			builder.append("var data = [trace1];\n");
 			if (yValLog) {
@@ -1197,9 +1197,9 @@ public class JSUtils {
 					title = yLabel + " of " + xLabel;
 
 				builder.append("var layout = {showlegend: " + false
-						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title:'" + xLabel
-						+ "', automargin: true}, yaxis: { title:'" + yLabel
-						+ "',type: 'log', automargin: true}, title: '" + title + "'};\n");
+						+ ", legend: { x: 1, y: 0.5 }, hovermode: 'closest', xaxis: { title: {text: '" + JSONUtils.escapeJS(xLabel)
+						+ "'}, automargin: true}, yaxis: { title: {text: '" + JSONUtils.escapeJS(yLabel)
+						+ "'},type: 'log', automargin: true}, title: {text: '" + JSONUtils.escapeJS(title) + "'}};\n");
 			} else {
 				builder.append(getHistogramLabelCode(xLabel, yLabel, title, false));
 			}

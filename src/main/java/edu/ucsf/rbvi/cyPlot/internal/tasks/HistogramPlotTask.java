@@ -117,30 +117,31 @@ public class HistogramPlotTask extends AbstractTask {
 		CommandExecutorTaskFactory taskFactory = sr.getService(CommandExecutorTaskFactory.class);
 
 		String xArray;
-		String yArray;
 		String nameArray;
 		String idColumn = null;
-		CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
-		if (xCol != null) {
-//			CyColumn yColumn = table.getColumn(ModelUtils.getTunableSelection(yCol));
-//			CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
-			CyColumn nameColumn = table.getColumn(ModelUtils.getTunableSelection(nameCol));
+
+		// Data provided by the command takes precedence over the network's columns
+		if (xValues == null && table != null) {
+			CyColumn xColumn = table.getColumn(ModelUtils.getTunableSelection(xCol));
 		
 			xArray = ModelUtils.colToArray(xColumn);
 		
-//			yArray = ModelUtils.colToArray(yColumn);
-
-			nameArray = ModelUtils.colToArray(nameColumn);
-				
 			xLabel = xColumn.getName();
 			
 			yLabel ="Frequency";
 
 			if (nameCol != null)
 				idColumn = ModelUtils.getTunableSelection(nameCol);
+			nameArray = ModelUtils.getNameArray(table, idColumn);
+		} else if (xValues == null) {
+			monitor.showMessage(TaskMonitor.Level.ERROR, "'xValues' is required, unless plotting a column from the current network");
+			return;
 		} else {
+			if (xLabel == null)
+				xLabel = "Value";
+			if (yLabel == null)
+				yLabel = "Frequency";
 			xArray = JSONUtils.csvToJSONArray(xValues);
-			yArray = JSONUtils.csvToJSONArray(yValues);
 			nameArray = JSONUtils.csvToJSONArray(names);
 		}
 

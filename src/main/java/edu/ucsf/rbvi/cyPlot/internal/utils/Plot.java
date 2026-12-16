@@ -10,6 +10,9 @@ public class Plot {
 	private boolean editor;
 	boolean regression;
 	double m,c;
+	// Browsers open asynchronously, so a new plot might not be listed yet
+	private static final long OPEN_TIME_MS = 30000;
+	private final long created = System.currentTimeMillis();
 	public Plot(String type,
             Map<String, String> xTraceMap, Map<String, String> yTraceMap, 
             Map<String, String> zTraceMap, Map<String, String> nameTraceMap,
@@ -44,13 +47,20 @@ public class Plot {
 	}
 	
 	public String getHTML() {
-		return JSUtils.getXYPlot(settings.get("scatter"), traceSettings.get("xTraceMap"), 
+		return JSUtils.getXYPlot(settings.get("type"), traceSettings.get("xTraceMap"), 
 				traceSettings.get("yTraceMap"), traceSettings.get("zTraceMap"), 
 				traceSettings.get("nameTraceMap"), settings.get("selectionString"), 
 				settings.get("nameSelection"), settings.get("title"), settings.get("xLabel"), 
 				settings.get("yLabel"), settings.get("mode"), settings.get("dataExtra"), 
 				settings.get("layoutExtra"), settings.get("colorscale"),
                 settings.get("scaleLabel"), editor,xVl,yVl,regression,m,c);
+	}
+	
+	/**
+	 * @return true if the plot's browser has had time to open
+	 */
+	public boolean isOpened() {
+		return System.currentTimeMillis() - created > OPEN_TIME_MS;
 	}
 	
 	public void setSetting(String str, String setting) {

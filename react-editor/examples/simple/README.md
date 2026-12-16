@@ -1,25 +1,23 @@
-# PlotlyEditor for use with CyPlot
+# Plotly resources for CyPlot
 
-This project was derived from the excellent PlotlyEditor code simple example, and modified to suit the needs 
-of CyPlot, which has to run entirely within a browser.  There are a couple of notable changes:
+This builds the Javascript and CSS that CyPlot embeds in its plots. It started as the PlotlyEditor simple example.
 
-1. We don't use the react-scripts.  We needed significant control over the bundling so everything is
-driven by webpack
-2. We use a modified plotly to work better with CyBrowser
- * To create our modified plotly, use the plotly.diffs file against plotly.js
- * Then compress it using: "node_modules/.bin/uglifyjs -o plotly.min.js plotly.js"
- * Finally, copy plotly.js and plotly.min.js ../../../src/main/resources/js
+| Used for | plotly.js | Result |
+| --- | --- | --- |
+| Plots without the editor | latest (`plotly.js-latest` in package.json) | `js/plotly.min.js` |
+| Plots in the editor | last 2.x release (`plotly.js` in package.json) | `js/app.bundle.js`, `css/app.bundle.css` |
 
+react-chart-editor does not support plotly.js 3 or later, because it needs features that were removed there, so the
+two versions have to be different. React stays at 18 because it is the last version with a browser (UMD) build.
 
-## Quick start
+## Build
 
 ```
-npm install
-# To use with CyBrowser
-cp plotly*.js node_modules/plotly.js/dist/ # to use our CyBrowser version of plotly
-./node_modules/.bin/webpack --mode=production
+npm ci
+npm run build
 ```
 
-### Some useful URLs
-React, webpack, and Babel tutorial: https://www.valentinog.com/blog/react-webpack-babel/
+This writes to `src/main/resources`. Then build CyPlot with maven as usual.
 
+plotly.js is used as released. Earlier versions of CyPlot had to change it to work in the JavaFX browser, but CyBrowser
+1.4 and later (Cytoscape 3.11) use Chromium. Saving images from a plot does not work with older versions of CyBrowser.

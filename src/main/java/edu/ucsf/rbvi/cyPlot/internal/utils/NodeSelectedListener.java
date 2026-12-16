@@ -1,6 +1,7 @@
 package edu.ucsf.rbvi.cyPlot.internal.utils;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.cytoscape.model.CyNetwork;
 import org.cytoscape.model.events.SelectedNodesAndEdgesEvent;
@@ -22,23 +23,15 @@ public class NodeSelectedListener implements SelectedNodesAndEdgesListener {
 	@Override
 	public void handleEvent(SelectedNodesAndEdgesEvent event) {
 		CyNetwork network = event.getNetwork();
-		List<Plot> plots = ModelUtils.getPlots(network);
-		if (plots == null || plots.isEmpty()) return;
-		
-		for (Plot plot: plots) {
-			int[] selectedpoints = ModelUtils.getNodeIndices(plot, event.getSelectedNodes());		
-			if (selectedpoints == null || selectedpoints.length == 0) return;
-			StringBuilder selectedstr = new StringBuilder("[");
-			for (int selected: selectedpoints) 
-				selectedstr.append(selected + ",");
-			if (selectedpoints.length != 0)
-				selectedstr.deleteCharAt(selectedstr.length() - 1);
-			selectedstr.append("]");
-			plot.setSetting("layoutExtra", "selectedpoints: " + selectedstr.toString());
-			// System.out.println(plot.getSetting("layoutExtra"));
-			
+		for (Plot plot: ModelUtils.getPlots(network)) {
+			List<Integer> indices = ModelUtils.getNodeIndices(plot, event.getSelectedNodes());
+			// With nothing selected, leave selectedpoints out so that no points are dimmed.
+			// Note that selectedpoints is an attribute of the trace, not of the layout.
+			String selected = indices.isEmpty() ? null : "selectedpoints: " + indices;
+			if (Objects.equals(selected, plot.getSetting("dataExtra"))) continue;
+			plot.setSetting("dataExtra", selected);
+
 			ModelUtils.listCyBrowsers(registrar, new CheckCyBrowser(registrar, plot));
-			
 		}
 	}
 
@@ -62,6 +55,8 @@ public class NodeSelectedListener implements SelectedNodesAndEdgesListener {
 				ModelUtils.openCyBrowser(registrar, plot.getHTML(), plot.getSetting("title"), 
 				                         plot.getSetting("tabID"), false);
 
+			} else if (plot.isOpened()) {
+				ModelUtils.removePlot(plot); // The user closed it
 			}
 		}
 	}

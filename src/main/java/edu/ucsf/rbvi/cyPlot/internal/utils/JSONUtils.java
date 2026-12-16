@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.StringJoiner;
 
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -17,6 +18,102 @@ import org.json.simple.parser.ParseException;
 
 public class JSONUtils {
 	static ContainerFactory factory = new MyContainerFactory();
+
+	/**
+	 * Escape a string so that it can be safely placed inside a quoted Javascript string
+	 * that is itself inside an HTML script element.
+	 *
+	 * @param str the string to escape
+	 * @return the escaped string, without any surrounding quotes
+	 */
+	public static String escapeJS(String str) {
+		if (str == null) return "null";
+		StringBuilder builder = new StringBuilder(str.length()+8);
+		for (int i = 0; i < str.length(); i++) {
+			char c = str.charAt(i);
+			switch (c) {
+				case '\\': builder.append("\\\\"); break;
+				case '\'': builder.append("\\'"); break;
+				case '"': builder.append("\\\""); break;
+				case '\n': builder.append("\\n"); break;
+				case '\r': builder.append("\\r"); break;
+				case '<': builder.append("\\x3C"); break; // Don't let data close our script element
+				case 0x2028: builder.append("\\").append("u2028"); break;
+				case 0x2029: builder.append("\\").append("u2029"); break;
+				default: builder.append(c);
+			}
+		}
+		return builder.toString();
+	}
+
+	/**
+	 * Convert a single value to a quoted Javascript string, or null if there is no value.
+	 */
+	public static String toJSValue(Object value) {
+		if (value == null) return "null";
+		return "'"+escapeJS(value.toString())+"'";
+	}
+
+	/**
+	 * Convert a list of values to a Javascript array of quoted strings. Missing values
+	 * are written as null, which plotly treats as a gap.
+	 */
+	public static String toJSArray(Iterable<?> values) {
+		StringJoiner joiner = new StringJoiner(",", "[", "]");
+		for (Object value: values)
+			joiner.add(toJSValue(value));
+		return joiner.toString();
+	}
+
+	/**
+	 * Determine where to plot p-values of 0, which have no finite -log10. These are the
+	 * most significant points, so we place them one log unit above the smallest
+	 * non-zero p-value rather than dropping them.
+	 */
+	public static double getNegLogCeiling(Iterable<?> pValues) {
+		double min = Double.POSITIVE_INFINITY;
+		for (Object value: pValues) {
+			double v = toDouble(value);
+			if (v > 0.0 && v < min)
+				min = v;
+		}
+		if (Double.isInfinite(min))
+			return -Math.log10(Double.MIN_NORMAL);
+		return -Math.log10(min) + 1.0;
+	}
+
+	/**
+	 * Convert a list of p-values to a Javascript array of -log10 values. Missing,
+	 * non-numeric and negative values are written as null.
+	 *
+	 * @param pValues the p-values
+	 * @param ceiling the value to use for p-values of 0
+	 */
+	public static String toNegLogJSArray(Iterable<?> pValues, double ceiling) {
+		List<Double> converted = new ArrayList<>();
+		for (Object value: pValues) {
+			double v = toDouble(value);
+			if (v == 0.0)
+				converted.add(ceiling);
+			else if (v > 0.0 && !Double.isInfinite(v))
+				converted.add(-Math.log10(v));
+			else
+				converted.add(null);
+		}
+		return toJSArray(converted);
+	}
+
+	private static double toDouble(Object value) {
+		if (value instanceof Number)
+			return ((Number)value).doubleValue();
+		if (value == null)
+			return Double.NaN;
+		try {
+			return Double.parseDouble(value.toString());
+		} catch (NumberFormatException nfe) {
+			return Double.NaN;
+		}
+	}
 
 	public static Map<String, String> getMap(String data) throws ParseException {
 		JSONParser parser = new JSONParser();
@@ -32,10 +129,22 @@ public class JSONUtils {
 	public static Map<String, String> getMapNegLog(String data) throws ParseException {
 		JSONParser parser = new JSONParser();
 		Map<String, Object> obj = (Map)parser.parse(data, factory);
+
+		// All of the traces share an axis, so they need to share a ceiling
+		List<Object> allValues = new ArrayList<>();
+		for (Object value: obj.values()) {
+			if (value instanceof JSONArray)
+				allValues.addAll((JSONArray)value);
+		}
+		double ceiling = getNegLogCeiling(allValues);
+
 		Map<String, String> returnMap = new LinkedHashMap<>();
 		for (Object key: obj.keySet()) {
-			String strKey = key.toString();
-			returnMap.put(strKey, arrayToStringNegLog(obj.get(key)));
+			Object value = obj.get(key);
+			if (value instanceof JSONArray)
+				returnMap.put(key.toString(), toNegLogJSArray((JSONArray)value, ceiling));
+			else
+				returnMap.put(key.toString(), String.valueOf(value));
 		}
 		return returnMap;
 	}
@@ -71,6 +180,9 @@ public class JSONUtils {
 	}
 
 	public static String csvToJSONArray(String str) {
+		if (str == null)
+			return "null";
+
 		// already JSON string?
 		if (str.startsWith("["))
 			return str;
@@ -80,39 +192,9 @@ public class JSONUtils {
 		if (splitString.length == 1)
 			splitString = str.split(",",-1);
 
-		String jsonStr = "[";
-		StringBuilder builder = new StringBuilder();
-		builder.append("[");
-		for (String s: splitString) {
-			builder.append("'"+s+"',");
-		}
-		return builder.substring(0,builder.length()-1).toString()+"]";
+		return toJSArray(Arrays.asList(splitString));
 	}
 
-	public static String arrayToStringNegLog(Object obj) {
-		if (obj instanceof JSONArray) {
-			JSONArray arr = (JSONArray) obj;
-			StringBuilder builder = new StringBuilder();
-		 	builder.append("[");
-			for (Object v: arr) {
-				double value;
-				if (v instanceof Double)
-					value = (Double)v;
-				else
-					value = Double.parseDouble(v.toString());
-
-				if (value != 0.0)
-					value = -Math.log10(value);
-				else
-					value = Double.NaN;
-
-				builder.append("'"+String.valueOf(value)+"',");
-			}
-			return builder.substring(0,builder.length()-1).toString()+"]";
-		} else {
-			return obj.toString();
-		}
-	}
 	public static String arrayToStringLog(Object obj) {
 		if (obj instanceof JSONArray) {
 			JSONArray arr = (JSONArray) obj;
@@ -140,13 +222,7 @@ public class JSONUtils {
 
 	public static String arrayToString(Object obj) {
 		if (obj instanceof JSONArray) {
-			JSONArray arr = (JSONArray) obj;
-			StringBuilder builder = new StringBuilder();
-			builder.append("[");
-			for (Object v: arr) {
-				builder.append("'"+v.toString()+"',");
-			}
-			return builder.substring(0,builder.length()-1).toString()+"]";
+			return toJSArray((JSONArray) obj);
 		} else {
 			return obj.toString();
 		}
@@ -167,21 +243,18 @@ public class JSONUtils {
 	}
 
 	public static String listToString(List<?> strList, int nth) {
-		StringBuilder builder = new StringBuilder();
-		builder.append("[");
-		for (int i = 0; i < strList.size()-1; i += nth) {
-			if (strList.get(i) == null)
-				builder.append("'',");
-			else
-				builder.append("'"+strList.get(i).toString()+"',");
-		}
-		return builder.toString()+"'"+strList.get(strList.size()-1)+"']";
+		List<Object> values = new ArrayList<>();
+		for (int i = 0; i < strList.size()-1; i += nth)
+			values.add(strList.get(i));
+		if (!strList.isEmpty())
+			values.add(strList.get(strList.size()-1)); // Always include the last one
+		return toJSArray(values);
 	}
 
 	public static List<String> stringToList(JSONArray arr) {
 		List<String> list = new ArrayList<>();
 		for (Object v: arr) {
-			list.add(v.toString());
+			list.add(v == null ? null : v.toString());
 		}
 		return list;
 	}

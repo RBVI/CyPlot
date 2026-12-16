@@ -8,8 +8,8 @@
 		<bundle.namespace>edu.ucsf.rbvi.cyPlot.internal</bundle.namespace>
 		
 
-		 <cytoscape.api.version>3.9.0</cytoscape.api.version>
-    <maven-compiler-plugin.version>3.8.0</maven-compiler-plugin.version>
+		 <cytoscape.api.version>3.11.0-SNAPSHOT</cytoscape.api.version>
+    <maven-compiler-plugin.version>3.14.0</maven-compiler-plugin.version>
     <maven-surefire-plugin.version>3.0.0-M3</maven-surefire-plugin.version>
     <maven-bundle-plugin.version>5.1.1</maven-bundle-plugin.version>
     <osgi.api.version>6.0.0</osgi.api.version>
@@ -19,7 +19,7 @@
 	<packaging>bundle</packaging>
 	<name>${bundle.symbolicName}</name>
 
-	<version>1.0.3</version>
+	<version>1.1.0</version>
 
 	<build>
 		<plugins>
@@ -37,17 +37,19 @@
 						<Bundle-Activator>${bundle.namespace}.CyActivator</Bundle-Activator>
 						<Embed-Dependency>*;scope=!provided|!test</Embed-Dependency>
 						<Embed-Transitive>true</Embed-Transitive>
-						<Import-Package>*;resolution:=optional</Import-Package>
+						<!-- The Cytoscape packages are required, so that we won't load in a version before cytoscape.api.version -->
+						<Import-Package>org.cytoscape.*,*;resolution:=optional</Import-Package>
+						<!-- Bnd does not know Java 25 yet and would emit osgi.ee=UNKNOWN -->
+						<_noee>true</_noee>
 					</instructions>
 				</configuration>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.8.0</version>
+        <version>${maven-compiler-plugin.version}</version>
         <configuration>
-          <source>11</source>
-          <target>11</target>
+          <release>25</release>
         </configuration> 
       </plugin>
 		</plugins>

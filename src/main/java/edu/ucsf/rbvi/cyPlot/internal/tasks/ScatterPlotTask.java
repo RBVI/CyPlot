@@ -187,8 +187,7 @@ public class ScatterPlotTask extends AbstractTask {
 		
 
 		if (names == null) {
-			CyColumn nameColumn = table.getColumn(idColumn);
-			String nameArray = ModelUtils.colToArray(nameColumn);
+			String nameArray = ModelUtils.getNameArray(table, idColumn);
 			nameMap = new LinkedHashMap<>();
 			for (String key : xTraceMap.keySet()) {
 				nameMap.put(key, nameArray);
@@ -213,10 +212,10 @@ public class ScatterPlotTask extends AbstractTask {
 				commandTunables.id + ":ScatterPlot", xValLog, yValLog, false);
 
 		ModelUtils.openCyBrowser(sr, plot.getHTML(), commandTunables.title, commandTunables.id + ":ScatterPlot", true);
-		if (netView != null)
-			ModelUtils.addPlot(netView.getModel(), plot);
+		if (xValues == null && yValues == null)
+			ModelUtils.addPlot(network, plot);
 		else
-			ModelUtils.addPlot(null, plot); // Command?
+			ModelUtils.removePlots(plot.getSetting("tabID")); // Not nodes, but we may have replaced a plot that was
 	}
 
 	@ProvidesTitle

@@ -2,9 +2,13 @@ package edu.ucsf.rbvi.cyPlot.internal.utils;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.cytoscape.application.CyApplicationManager;
 import org.cytoscape.command.CommandExecutorTaskFactory;
@@ -12,6 +16,7 @@ import org.cytoscape.model.CyColumn;
 import org.cytoscape.model.CyIdentifiable;
 import org.cytoscape.model.CyNetwork;
 import org.cytoscape.model.CyNode;
+import org.cytoscape.model.CyTable;
 import org.cytoscape.service.util.CyServiceRegistrar;
 import org.cytoscape.view.model.CyNetworkView;
 import org.cytoscape.work.TaskIterator;
@@ -21,8 +26,10 @@ import org.cytoscape.work.util.ListMultipleSelection;
 import org.cytoscape.work.util.ListSingleSelection;
 
 public class ModelUtils {
-	public static Map<CyNetwork, List<Plot>> plots; // Maps the Network SUID to the list of corresponding tabIDs 
-	public static Map<Plot, Map<CyNode, Integer>> nodeIndexLookup;
+	// The open plots for each network. These are used from both task and event threads.
+	private static final Map<CyNetwork, List<Plot>> plots = new ConcurrentHashMap<>();
+	// For each plot, the index of the point for each node
+	private static final Map<Plot, Map<Long, Integer>> nodeIndexLookup = new ConcurrentHashMap<>();
 	/**
 	 * Get the user selection for a tunable.
 	 *
@@ -53,7 +60,7 @@ public class ModelUtils {
 	public static String colsToDataSourcesArray(List<CyColumn> columns) {
 		StringBuilder builder = new StringBuilder();
 		for(int i = 0; i<columns.size(); i++) {
-			String oneCol = "'" + columns.get(i).getName() + "' : " + colToArray(columns.get(i));
+			String oneCol = JSONUtils.toJSValue(columns.get(i).getName()) + " : " + colToArray(columns.get(i));
 			if (i != columns.size()-1) {
 				builder.append(oneCol + ",");
 			}
@@ -72,17 +79,7 @@ public class ModelUtils {
 	 * @return the String of column data formatted as JSON
 	 */
 	public static String colToArray(CyColumn column) {
-		List<Object> list = column.getValues(column.getType());
-		StringBuilder builder = new StringBuilder();
-		builder.append("[");
-		for(int i = 0; i<list.size(); i++) {
-			if(i != list.size()-1) {
-				builder.append("'" + list.get(i) + "', ");
-			}else {
-				builder.append("'" + list.get(i) + "']");
-			}
-		}
-		return builder.toString();
+		return JSONUtils.toJSArray(column.getValues(column.getType()));
 	}
 
 	//Returns an array-formatted String of column data depending on the specified data type.
@@ -93,23 +90,23 @@ public class ModelUtils {
 	 * @return the String of column data formatted as JSON
 	 */
 	public static String colToArrayNegLog(CyColumn column) {
-		List<Object> list = column.getValues(column.getType());
-		String array = "[";
-		for(int i = 0; i<list.size(); i++) {
-			String value = "";
-			if (list.get(i) != null) {
-				double v = (Double) list.get(i);
-				if (v != 0.0)
-					value = String.valueOf(-Math.log10(v));
-			}
-			if(i != list.size()-1) {
-				array += ("'" + value + "', ");
-			}else {
-				array += ("'" + value + "']");
-			}
-		}
-		return array;
+		List<?> pValues = column.getValues(column.getType());
+		return JSONUtils.toNegLogJSArray(pValues, JSONUtils.getNegLogCeiling(pValues));
 	}
+
+	/**
+	 * Get a JSON-formatted String of point names from a column, if there is one.
+	 *
+	 * @param table the table to get the names from, or null if there is no network
+	 * @param columnName the name of the column, or null if no column was selected
+	 * @return the String of names formatted as JSON, or "null" if there are no names
+	 */
+	public static String getNameArray(CyTable table, String columnName) {
+		if (table == null || columnName == null) return "null";
+		CyColumn column = table.getColumn(columnName);
+		return column == null ? "null" : colToArray(column);
+	}
+
 	public static String colToArrayLog(CyColumn column) {
 		List<Object> list = column.getValues(column.getType());
 		String array = "[";
@@ -200,40 +197,60 @@ public class ModelUtils {
 		sTM.execute(ti);
 	}
 	
+	/**
+	 * Register a plot of a network's node table so that its selection follows the network's.
+	 *
+	 * @param network the network, or null if the plot isn't from a network
+	 * @param plot the plot
+	 */
 	public static void addPlot(CyNetwork network, Plot plot) {
-		if (plots == null) plots = new HashMap<>();
 		if (network == null)
 			return; // There is no network, so we're not going to be selecting
-		if (!plots.containsKey(network)) {
-			plots.put(network, new ArrayList<>());
-			if (nodeIndexLookup == null) nodeIndexLookup = new HashMap<>();
-			if (!nodeIndexLookup.containsKey(plot)) {
-				Map<CyNode, Integer> lookup = new HashMap<>();
-				List<CyNode> nodes = network.getNodeList();
-				if (nodes != null && !nodes.isEmpty()) {
-					int ind = 0;
-					for (CyNode node: network.getNodeList())
-						lookup.put(node, ind++);
-				}
-				nodeIndexLookup.put(plot, lookup);
+
+		// The points are in the order of the column values, which is not the order of getNodeList()
+		Map<Long, Integer> lookup = new HashMap<>();
+		int ind = 0;
+		for (Long suid: network.getDefaultNodeTable().getColumn(CyNetwork.SUID).getValues(Long.class))
+			lookup.put(suid, ind++);
+
+		removePlots(plot.getSetting("tabID")); // We're replacing whatever was in this tab
+		nodeIndexLookup.put(plot, lookup);
+		plots.computeIfAbsent(network, n -> new CopyOnWriteArrayList<>()).add(plot);
+	}
+
+	/**
+	 * Forget any plots that were shown in a tab.
+	 */
+	public static void removePlots(String tabID) {
+		for (List<Plot> networkPlots: plots.values()) {
+			for (Plot plot: networkPlots) {
+				if (Objects.equals(plot.getSetting("tabID"), tabID))
+					removePlot(plot);
 			}
 		}
-		plots.get(network).add(plot);
 	}
-	
-	public static int[] getNodeIndices(Plot plot, Collection<CyNode> selectedNodes) {
-		if (nodeIndexLookup == null) return null;
-		Map<CyNode, Integer> lookup = nodeIndexLookup.get(plot);
-		if (lookup == null) return null;
-		
-		int[] selectedIndices = new int[selectedNodes.size()];
-		int ind = 0;
-		for (CyNode selected: selectedNodes) {
-			if (!lookup.containsKey(selected)) continue; // ignore nodes which were not there when plot was created
-			if (ind == selectedIndices.length) break;
-			selectedIndices[ind++] = lookup.get(selected);
+
+	public static void removePlot(Plot plot) {
+		for (List<Plot> networkPlots: plots.values())
+			networkPlots.remove(plot);
+		nodeIndexLookup.remove(plot);
+	}
+
+	/**
+	 * Get the indices of the points for a set of nodes. Nodes that were not in the
+	 * network when the plot was created are ignored.
+	 */
+	public static List<Integer> getNodeIndices(Plot plot, Collection<CyNode> selectedNodes) {
+		List<Integer> indices = new ArrayList<>();
+		Map<Long, Integer> lookup = nodeIndexLookup.get(plot);
+		if (lookup == null) return indices;
+		for (CyNode node: selectedNodes) {
+			Integer index = lookup.get(node.getSUID());
+			if (index != null)
+				indices.add(index);
 		}
-		return selectedIndices;
+		Collections.sort(indices);
+		return indices;
 	}
 	
 	public static List<Plot> getPlots(CyNetworkView netView) {
@@ -241,8 +258,6 @@ public class ModelUtils {
 	}
 	
 	public static List<Plot> getPlots(CyNetwork network) {
-		if (plots != null && plots.containsKey(network)) 
-			return plots.get(network);
-		return null;
+		return plots.getOrDefault(network, Collections.emptyList());
 	}
 }

@@ -1,23 +1,12 @@
 import React, {Component} from 'react';
 import plotly from 'plotly.js/dist/plotly';
-import * as d3 from "d3";
 import PlotlyEditor from 'react-chart-editor';
-import CustomEditor from './CustomEditor';
+import CyPlotEditor from './CyPlotEditor';
 import 'react-chart-editor/lib/react-chart-editor.css';
+import './index.css';
 
-/*
-const dataSources = {
-  col1: [1, 2, 3], // eslint-disable-line no-magic-numbers
-  col2: [4, 3, 2], // eslint-disable-line no-magic-numbers
-  col3: [17, 13, 9], // eslint-disable-line no-magic-numbers
-};
-const dataSourceOptions = Object.keys(dataSources).map(name => ({
-  value: name,
-  label: name,
-}));
-*/
-
-const config = {editable: true};
+// Save images at a higher resolution
+const config = {editable: true, toImageButtonOptions: {scale: 5}};
 
 class App extends Component {
   constructor(props) {
@@ -28,7 +17,7 @@ class App extends Component {
 		if ("dataSourceOptions" in props) {
 			this.dataSourceOptions = props.dataSourceOptions;
 		} else {
-			this.dataSourceOptions = Object.keys(dataSources).map(name => ({value: name, label: name}));
+			this.dataSourceOptions = Object.keys(this.dataSources).map(name => ({value: name, label: name}));
 		}
 
     this.state = {data: [], layout: {}, frames: []};
@@ -42,7 +31,6 @@ class App extends Component {
 		if ("frames" in props) {
     	this.state.frames = props.frames;
 		}
-		// alert("data: "+this.state.toSource());
   }
 
   render() {
@@ -61,6 +49,7 @@ class App extends Component {
           // debug
           advancedTraceTypeSelector
         >
+          <CyPlotEditor />
         </PlotlyEditor>
       </div>
     );
